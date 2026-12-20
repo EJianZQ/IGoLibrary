@@ -8,6 +8,7 @@ using IGoLibrary.Ex.Infrastructure.Persistence;
 using IGoLibrary.Ex.Infrastructure.Protocol;
 using IGoLibrary.Ex.Infrastructure.Security;
 using IGoLibrary.Ex.Infrastructure.DataTransfer;
+using IGoLibrary.Ex.Infrastructure.Http;
 using IGoLibrary.Ex.Infrastructure.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -55,35 +56,41 @@ public static class DependencyInjection
         services.AddHttpClient<IBarkAlertSender, BarkAlertSender>(client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
-        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "BarkAlertSender"));
+        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "BarkAlertSender"))
+            .UseConfiguredNetworkProxy();
         services.AddHttpClient<IWxPusherAlertSender, WxPusherAlertSender>(client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
-        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "WxPusherAlertSender"));
+        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "WxPusherAlertSender"))
+            .UseConfiguredNetworkProxy();
         services.AddHttpClient<IServerChanAlertSender, ServerChanAlertSender>(client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
-        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "ServerChanAlertSender"));
+        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "ServerChanAlertSender"))
+            .UseConfiguredNetworkProxy();
         services.AddHttpClient<ITelegramAlertSender, TelegramAlertSender>(client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
-        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "TelegramAlertSender"));
+        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "TelegramAlertSender"))
+            .UseConfiguredNetworkProxy();
         services.AddHttpClient<IGitHubReleaseClient, GitHubReleaseClient>(client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
             client.DefaultRequestHeaders.UserAgent.ParseAdd("IGoLibrary-Ex");
             client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             client.DefaultRequestHeaders.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
-        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "GitHubReleaseClient"));
+        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "GitHubReleaseClient"))
+            .UseConfiguredNetworkProxy();
         services.AddHttpClient<IReleaseAssetDownloader, GitHubReleaseAssetDownloader>(client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
             client.DefaultRequestHeaders.UserAgent.ParseAdd("IGoLibrary-Ex");
             client.DefaultRequestHeaders.Accept.ParseAdd("application/octet-stream");
-        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "GitHubReleaseAssetDownloader")).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            ConnectTimeout = TimeSpan.FromSeconds(30)
-        });
+        }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "GitHubReleaseAssetDownloader"))
+            .UseConfiguredNetworkProxy(() => new SocketsHttpHandler
+            {
+                ConnectTimeout = TimeSpan.FromSeconds(30)
+            });
 
         services.AddSingleton<TraceIntRequestPolicy>();
         services.AddSingleton<ITraceIntCookieHttpClient, RestSharpTraceIntCookieHttpClient>();
@@ -96,7 +103,7 @@ public static class DependencyInjection
                     "User-Agent",
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36");
             }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "TraceIntGraphQlTransport"))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            .UseConfiguredNetworkProxy(() => new SocketsHttpHandler
             {
                 AutomaticDecompression = DecompressionMethods.All,
                 UseCookies = false
@@ -105,7 +112,7 @@ public static class DependencyInjection
             {
                 client.Timeout = Timeout.InfiniteTimeSpan;
             }).AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "TraceIntRemoteCheckInTransport"))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            .UseConfiguredNetworkProxy(() => new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.All,

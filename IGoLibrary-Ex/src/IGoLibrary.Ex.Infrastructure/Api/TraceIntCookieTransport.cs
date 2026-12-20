@@ -1,6 +1,8 @@
 using IGoLibrary.Ex.Infrastructure.Logging;
-using System.Net;
+using IGoLibrary.Ex.Application.Configuration;
+using IGoLibrary.Ex.Infrastructure.Http;
 using IGoLibrary.Ex.Application.Abstractions;
+using System.Net;
 using RestSharp;
 
 namespace IGoLibrary.Ex.Infrastructure.Api;
@@ -94,14 +96,20 @@ internal interface ITraceIntCookieHttpClient
     Task<TraceIntCookieHttpResponse> ExecuteGetAsync(string requestUrl, CancellationToken cancellationToken);
 }
 
-internal sealed class RestSharpTraceIntCookieHttpClient(NetworkTrafficLogger? networkLogger = null) : ITraceIntCookieHttpClient
+internal sealed class RestSharpTraceIntCookieHttpClient(
+    NetworkTrafficLogger? networkLogger = null,
+    ISettingsService? settingsService = null) : ITraceIntCookieHttpClient
 {
     public async Task<TraceIntCookieHttpResponse> ExecuteGetAsync(
         string requestUrl,
         CancellationToken cancellationToken)
     {
+        var networkSettings = settingsService is null
+            ? NetworkRequestSettings.Default
+            : NetworkRequestSettings.Normalize((await settingsService.LoadAsync(cancellationToken)).Network);
         using var client = new RestClient(new RestClientOptions(requestUrl)
         {
+            Proxy = NetworkProxyResolver.Resolve(networkSettings),
             ConfigureMessageHandler = handler => NetworkLoggingHandler.Wrap(handler, networkLogger, "Cookie 登录")
         });
         var request = new RestRequest

@@ -3486,6 +3486,41 @@
                   </Border>
 
                   <Border Classes="card">
+                    <StackPanel Spacing="14">
+                      <Grid ColumnDefinitions="*,280"
+                            ColumnSpacing="20">
+                        <StackPanel Spacing="6">
+                          <TextBlock Classes="field-label"
+                                     Text="网络代理方式" />
+                          <TextBlock Classes="helper-text"
+                                     Text="应用的 API、更新、通知、Cookie 登录和 WebDAV 请求都会使用此设置，保存后对新请求生效" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1"
+                                  ItemsSource="{Binding SystemSettings.NetworkProxyModes}"
+                                  SelectedIndex="{Binding SystemSettings.SelectedNetworkProxyModeIndex}"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Center" />
+                      </Grid>
+
+                      <Grid ColumnDefinitions="*,280"
+                            ColumnSpacing="20"
+                            IsVisible="{Binding SystemSettings.IsManualNetworkProxy}">
+                        <StackPanel Spacing="6">
+                          <TextBlock Classes="field-label"
+                                     Text="自定义 HTTP 代理地址" />
+                          <TextBlock Classes="helper-text"
+                                     Text="支持 http:// 或 https:// 地址，例如 http://127.0.0.1:7897，不支持在地址中保存账号密码" />
+                        </StackPanel>
+                        <TextBox Grid.Column="1"
+                                 Text="{Binding SystemSettings.NetworkManualProxyUrl, UpdateSourceTrigger=PropertyChanged}"
+                                 Watermark="http://127.0.0.1:7897"
+                                 HorizontalAlignment="Stretch"
+                                 VerticalAlignment="Center" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+
+                  <Border Classes="card">
                     <Grid ColumnDefinitions="*,Auto"
                           ColumnSpacing="20">
                       <StackPanel Spacing="6">
