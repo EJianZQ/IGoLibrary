@@ -6,6 +6,7 @@ using IGoLibrary.Ex.Desktop.Platform.Power;
 using IGoLibrary.Ex.Desktop.ViewModels;
 using IGoLibrary.Ex.Infrastructure;
 using IGoLibrary.Ex.Infrastructure.Logging;
+using IGoLibrary.Ex.Infrastructure.Http;
 using IGoLibrary.Ex.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,7 +48,8 @@ internal static class HostBuilderFactory
                 services.AddSingleton<IAppSettingsDefaults, DesktopAppSettingsDefaults>();
                 services.AddInfrastructure();
                 services.AddHttpClient("ProjectAvatar", client => client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "IGoLibrary-Ex"))
-                    .AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "作者头像"));
+                    .AddHttpMessageHandler(sp => new NetworkLoggingHandler(sp.GetRequiredService<NetworkTrafficLogger>(), "作者头像"))
+                    .UseConfiguredNetworkProxy();
                 services.AddSingleton<IAppThemeService, AppThemeService>();
                 services.AddSingleton<AppWindowService>();
                 services.AddSingleton<IMainWindowSizePersistenceService, MainWindowSizePersistenceService>();

@@ -51,9 +51,11 @@ public sealed class SettingsWorkflowService(ISettingsService settingsService) : 
             {
                 CheckOnStartup = snapshot.CheckUpdatesOnStartup
             },
-            Network = new NetworkRequestSettings(
+            Network = NetworkRequestSettings.Normalize(new NetworkRequestSettings(
                 Math.Max(3, snapshot.RequestTimeoutSeconds),
-                Math.Max(0, snapshot.NetworkMaxRetries)),
+                Math.Max(0, snapshot.NetworkMaxRetries),
+                snapshot.NetworkProxyMode,
+                snapshot.NetworkManualProxyUrl)),
             Tasks = current.Tasks with
             {
                 Grab = current.Tasks.Grab with

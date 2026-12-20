@@ -1,9 +1,11 @@
 using IGoLibrary.Ex.Infrastructure.Logging;
+using IGoLibrary.Ex.Infrastructure.Http;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
+using IGoLibrary.Ex.Application.Abstractions;
 using IGoLibrary.Ex.Application.Backup;
 using IGoLibrary.Ex.Application.Configuration;
 using IGoLibrary.Ex.Application.Exceptions;
@@ -18,7 +20,8 @@ namespace IGoLibrary.Ex.Infrastructure.DataTransfer;
 internal sealed class WebDavClient(
     TimeProvider timeProvider,
     ILogger<WebDavClient> logger,
-    NetworkTrafficLogger? networkLogger = null)
+    NetworkTrafficLogger? networkLogger = null,
+    ISettingsService? settingsService = null)
 {
     private const int MaximumAttempts = 3;
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(30);
@@ -30,7 +33,12 @@ internal sealed class WebDavClient(
         string? password,
         WebDavTlsVerifyMode tlsVerifyMode)
     {
-        var handler = CreateHandler(username, password, tlsVerifyMode);
+        HttpMessageHandler handler = settingsService is null
+            ? CreateHandler(username, password, tlsVerifyMode)
+            : new NetworkProxyHttpMessageHandler(
+                settingsService,
+                () => CreateHandler(username, password, tlsVerifyMode));
+
         var client = new HttpClient(NetworkLoggingHandler.Wrap(handler, networkLogger, "WebDAV"), disposeHandler: true)
         {
             Timeout = RequestTimeout

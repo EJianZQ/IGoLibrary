@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IGoLibrary.Ex.Application.Abstractions;
+using IGoLibrary.Ex.Application.Configuration;
 using IGoLibrary.Ex.Desktop.Services;
 using IGoLibrary.Ex.Domain.Enums;
 using IGoLibrary.Ex.Domain.Models;
@@ -89,6 +90,8 @@ public sealed partial class SystemSettingsViewModel : ViewModelBase
     public string[] CloudflareTunnelProxyModes { get; } =
         ["自动检测（推荐）", "使用系统代理", "手动 HTTP 代理", "不使用显式代理"];
 
+    public string[] NetworkProxyModes { get; } = ["直连", "系统代理", "自定义代理"];
+
     [ObservableProperty]
     private int selectedMobileControlNetworkModeIndex =
         (int)MobileControlNetworkMode.LocalNetwork;
@@ -101,6 +104,12 @@ public sealed partial class SystemSettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     private string cloudflareTunnelManualProxyUrl = string.Empty;
+
+    [ObservableProperty]
+    private int selectedNetworkProxyModeIndex;
+
+    [ObservableProperty]
+    private string networkManualProxyUrl = string.Empty;
 
     [ObservableProperty]
     private bool fallbackToLocalNetworkOnTunnelFailure = true;
@@ -116,6 +125,9 @@ public sealed partial class SystemSettingsViewModel : ViewModelBase
 
     public bool IsManualCloudflareTunnelProxy =>
         SelectedCloudflareTunnelProxyModeIndex == (int)CloudflareTunnelProxyMode.ManualHttpProxy;
+
+    public bool IsManualNetworkProxy =>
+        SelectedNetworkProxyModeIndex == (int)NetworkProxyMode.Manual;
 
     public bool IsCloudflareTunnelSelected =>
         CurrentMobileControlNetworkMode == MobileControlNetworkMode.CloudflareTunnel;
@@ -254,6 +266,12 @@ public sealed partial class SystemSettingsViewModel : ViewModelBase
         OptimalGrabStrategyReminderEnabled = settings.Tasks.Grab.OptimalStrategyReminderEnabled;
         RequestTimeoutSeconds = settings.Network.TimeoutSeconds;
         NetworkMaxRetries = settings.Network.MaxRetries;
+        SelectedNetworkProxyModeIndex = (int)NetworkRequestSettings.NormalizeProxyMode(settings.Network.ProxyMode);
+        NetworkManualProxyUrl = NetworkRequestSettings.TryNormalizeManualProxyUrl(
+            settings.Network.ManualProxyUrl,
+            out var normalizedNetworkProxyUrl)
+            ? normalizedNetworkProxyUrl
+            : string.Empty;
         _networkExposureManager.Initialize(
             settings.MobileControl.NetworkMode,
             settings.MobileControl.TunnelProxyMode,
@@ -461,6 +479,14 @@ public sealed partial class SystemSettingsViewModel : ViewModelBase
 
         ScheduleAutoSave();
     }
+
+    partial void OnSelectedNetworkProxyModeIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsManualNetworkProxy));
+        ScheduleAutoSave();
+    }
+
+    partial void OnNetworkManualProxyUrlChanged(string value) => ScheduleAutoSave();
 
     partial void OnSelectedMobileControlNetworkModeIndexChanged(int value)
     {
@@ -721,6 +747,8 @@ public sealed partial class SystemSettingsViewModel : ViewModelBase
             CheckUpdatesOnStartup,
             Math.Clamp(RequestTimeoutSeconds, 3, 60),
             Math.Clamp(NetworkMaxRetries, 0, 10),
+            NetworkRequestSettings.NormalizeProxyMode((NetworkProxyMode)SelectedNetworkProxyModeIndex),
+            NetworkManualProxyUrl,
             theme,
             homeReservationProgress,
             homeCookieProgress,

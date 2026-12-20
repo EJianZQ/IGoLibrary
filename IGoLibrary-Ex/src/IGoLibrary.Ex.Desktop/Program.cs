@@ -219,7 +219,10 @@ internal static class Program
             {
                 try
                 {
-                    Host.StopAsync().GetAwaiter().GetResult();
+                    // UI 循环已退出，但主线程仍挂着 Avalonia 的 SynchronizationContext。
+                    // 若在此同步等待 Host.StopAsync，宿主服务的 await 会捕获这个已停止的
+                    // 调度器上下文，续体永远得不到执行，进程退出时卡死且单实例锁不释放。
+                    Task.Run(() => Host.StopAsync()).GetAwaiter().GetResult();
                 }
                 catch (Exception ex)
                 {

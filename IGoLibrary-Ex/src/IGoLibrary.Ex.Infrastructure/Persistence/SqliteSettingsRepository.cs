@@ -242,6 +242,21 @@ public sealed class SqliteSettingsRepository(
             ReadInt(network, "maxRetries")
             ?? legacyRetryCount
             ?? defaults.Network.MaxRetries);
+        var networkProxyMode = NetworkRequestSettings.NormalizeProxyMode(
+            (NetworkProxyMode)(ReadInt(network, "proxyMode")
+                ?? (int)defaults.Network.ProxyMode));
+        var networkProxyUrlValue = ReadString(network, "manualProxyUrl")
+            ?? defaults.Network.ManualProxyUrl;
+        var hasValidNetworkProxyUrl = NetworkRequestSettings.TryNormalizeManualProxyUrl(
+            networkProxyUrlValue,
+            out var normalizedNetworkProxyUrl);
+        if (networkProxyMode == NetworkProxyMode.Manual && !hasValidNetworkProxyUrl)
+        {
+            networkProxyMode = NetworkProxyMode.Direct;
+        }
+
+        writer.WriteNumber("proxyMode", (int)networkProxyMode);
+        writer.WriteString("manualProxyUrl", hasValidNetworkProxyUrl ? normalizedNetworkProxyUrl : string.Empty);
         writer.WriteEndObject();
 
         writer.WritePropertyName("tasks");
@@ -517,7 +532,7 @@ public sealed class SqliteSettingsRepository(
                 HomeCookieProgress = HomeCookieProgressSettings.Normalize(ui.HomeCookieProgress)
             },
             TraceIntProtocol = settings.TraceIntProtocol ?? TraceIntProtocolSettings.Default,
-            Network = settings.Network ?? NetworkRequestSettings.Default,
+            Network = NetworkRequestSettings.Normalize(settings.Network),
             Tasks = tasks with
             {
                 Grab = grab with
