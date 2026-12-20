@@ -7,15 +7,19 @@ using Microsoft.Extensions.DependencyInjection;
 namespace IGoLibrary.Ex.Infrastructure.Http;
 
 /// <summary>
-/// Creates a reusable HTTP client for each selected proxy configuration. This
-/// lets a saved proxy change take effect for new requests without rebuilding
-/// the application's dependency injection container.
+/// Forwards each request through a reusable invoker for the current proxy
+/// configuration. This lets a saved proxy change take effect for new requests
+/// without rebuilding the application's dependency injection container.
+/// The invoker is used instead of a nested <see cref="HttpClient"/> because the
+/// outer HttpClient has already marked the request message as sent; re-sending it
+/// through another HttpClient throws, while HttpMessageInvoker forwards it as-is.
 /// </summary>
 internal sealed class NetworkProxyHttpMessageHandler(
     ISettingsService? settingsService,
     Func<SocketsHttpHandler> handlerFactory) : HttpMessageHandler
 {
-    private readonly ConcurrentDictionary<ProxyConfiguration, HttpClient> _clients = new();
+    // shortcut: invokers for old configurations linger until Dispose; proxy mode changes are rare.
+    private readonly ConcurrentDictionary<ProxyConfiguration, HttpMessageInvoker> _invokers = new();
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
@@ -26,38 +30,32 @@ internal sealed class NetworkProxyHttpMessageHandler(
             : NetworkRequestSettings.Normalize(
                 (await settingsService.LoadAsync(cancellationToken)).Network);
         var configuration = ProxyConfiguration.From(settings);
-        var client = _clients.GetOrAdd(configuration, CreateClient);
-        return await client.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken);
+        var invoker = _invokers.GetOrAdd(configuration, CreateInvoker);
+        return await invoker.SendAsync(request, cancellationToken);
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            foreach (var client in _clients.Values)
+            foreach (var invoker in _invokers.Values)
             {
-                client.Dispose();
+                invoker.Dispose();
             }
 
-            _clients.Clear();
+            _invokers.Clear();
         }
 
         base.Dispose(disposing);
     }
 
-    private HttpClient CreateClient(ProxyConfiguration configuration)
+    private HttpMessageInvoker CreateInvoker(ProxyConfiguration configuration)
     {
         var handler = handlerFactory();
         var proxy = NetworkProxyResolver.Resolve(configuration);
         handler.UseProxy = proxy is not null;
         handler.Proxy = proxy;
-        return new HttpClient(handler, disposeHandler: true)
-        {
-            Timeout = Timeout.InfiniteTimeSpan
-        };
+        return new HttpMessageInvoker(handler, disposeHandler: true);
     }
 }
 
